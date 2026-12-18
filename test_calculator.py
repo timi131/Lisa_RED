@@ -37,7 +37,8 @@ class CalculatorTest(unittest.TestCase):
 
     def test_missing_and_conflicting_prices(self):
         self.cfg['rates'].pop('Tele2')
-        with self.assertRaisesRegex(ValueError, 'Другие'):
+        self.cfg['rates']['Другие'] = 1
+        with self.assertRaisesRegex(ValueError, 'Т2'):
             calculate(self.rows, self.cfg)
         self.cfg['rates'].update({'Tele2': 5, 'Т2': 6})
         with self.assertRaisesRegex(ValueError, 'конфликт'):
@@ -88,6 +89,30 @@ class CalculatorTest(unittest.TestCase):
         self.rows.append(['79000000005', ''])
         with self.assertRaisesRegex(ValueError, 'Другие'):
             calculate(self.rows, self.cfg)
+        self.cfg['rates']['Другие'] = '3,25'
+        self.assertEqual(calculate(self.rows, self.cfg)['total'], Decimal('19.10'))
+
+    def test_blank_csv_operators_and_word(self):
+        data = ('телефон;оператор\n79000000001;\n79000000002;   \n'
+                '89000000001; \n79000000003\n79000000004;Т2\n')
+        rows = read_data(data.encode(), '.csv', {})
+        self.cfg['rates']['Другие'] = '3,25'
+        r = calculate(rows, self.cfg)
+        self.assertEqual((r['unique'], r['duplicates'], r['sms']), (4, 1, 8))
+        self.assertEqual(r['total'], Decimal('25.10'))
+        table = Document(BytesIO(document_bytes(r))).tables[0]
+        self.assertIn(['Другие', '3', '3,25', '19,50'], [[c.text for c in row.cells] for row in table.rows])
+
+    def test_blank_excel_operator(self):
+        book = Workbook()
+        book.active.append(['оператор', 'телефон'])
+        book.active.append([None, 79000000001])
+        content = BytesIO()
+        book.save(content)
+        rows = read_data(content.getvalue(), '.xlsx', {})
+        self.cfg.update(rates={'Другие': 0}, exclude_invalid_and_duplicates=False)
+        r = calculate(rows, self.cfg)
+        self.assertEqual((r['unique'], r['invalid'], r['total']), (1, 0, 0))
 
     def test_free_and_fractional_price(self):
         self.cfg['rates'] = {'Т2': 0, 'МегаФон': '0.0025'}

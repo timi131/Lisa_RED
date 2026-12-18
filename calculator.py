@@ -13,12 +13,19 @@ from openpyxl import load_workbook
 
 PHONE_COLUMNS = ('телефон', 'номер', 'phone', 'msisdn', 'номер телефона')
 OP_COLUMNS = ('оператор', 'operator', 'carrier', 'мобильный оператор')
+OTHER_OPERATOR = 'Другие'
 FEE_KEYS = ('sender_fee', 'commission', 'discount_percent', 'vat_percent')
 
 
 def operator(v):
-    s = str(v or '').strip().casefold()
+    s = ('' if v is None else str(v)).strip().casefold()
     return {'tele2': 't2', 'т2': 't2', 'йота': 'yota', 'iota': 'yota'}.get(s, s)
+
+
+def contact_operator(row, index):
+    value = row[index] if index < len(row) else None
+    name = '' if value is None else str(value).strip()
+    return name or OTHER_OPERATOR
 
 
 def phone(v):
@@ -89,7 +96,8 @@ def inspect_rows(rows, c):
         if not row or all(v is None or not str(v).strip() for v in row):
             empty += 1
             continue
-        if len(row) <= max(p, o):
+        omitted_last_operator = len(row) == o == len(rows[0]) - 1
+        if len(row) <= max(p, o) and not omitted_last_operator:
             raise ValueError(f'В записи {i} не хватает колонок. Проверьте разделитель и структуру файла.')
         value = row[p]
         if value is None or not str(value).strip():
@@ -99,14 +107,15 @@ def inspect_rows(rows, c):
         if not num:
             broken += 1
             continue
-        op = operator(row[o])
+        name = contact_operator(row, o)
+        op = operator(name)
         if num in seen:
             duplicates += 1
             if seen[num] != op:
                 raise ValueError(f'В записи {i} у повторного номера другой оператор. Исправьте базу.')
         else:
             seen[num] = op
-            labels.setdefault(op, str(row[o] or '').strip())
+            labels.setdefault(op, OTHER_OPERATOR if op == OTHER_OPERATOR.casefold() else name)
     return dict(records=len(rows)-1, unique=len(seen), invalid=empty+broken, empty=empty,
                 broken=broken, duplicates=duplicates, counts=Counter(seen.values()),
                 labels=labels, phone_index=p, operator_index=o)
@@ -146,11 +155,12 @@ def calculate(rows, c):
         if not k or (k in rates and rates[k] != v):
             raise ValueError('Пустое название или конфликт тарифов для оператора ' + name)
         rates[k] = v
-        if k in counts:
+        if k in counts and k != OTHER_OPERATOR.casefold():
             stats['labels'][k] = name.strip()
-    missing = {k or '(пусто)': v for k, v in counts.items() if k not in rates}
+    missing = {stats['labels'][k]: v for k, v in counts.items() if k not in rates}
     if missing:
-        raise ValueError(f'Другие — {sum(missing.values())} номеров без тарифа. {missing}. Добавьте тарифы или исправьте базу.')
+        details = ', '.join(f'«{name}» ({count} ном.)' for name, count in missing.items())
+        raise ValueError(f'Укажите тарифы для {details}.')
     if (stats['invalid'] or stats['duplicates']) and c.get('exclude_invalid_and_duplicates') is not True:
         raise ValueError(f"Некорректных или пустых номеров {stats['invalid']}, дублей {stats['duplicates']}. "
                          "Подтвердите исключение через exclude_invalid_and_duplicates.")
@@ -180,7 +190,7 @@ def verify(rows, r, rates):
         num = phone(row[p]) if len(row) > p else None
         if num and num not in seen:
             seen.add(num)
-            op = operator(row[o])
+            op = operator(contact_operator(row, o))
             counts[op] += 1
             base += rates[op] * parts
     f = r['fees']

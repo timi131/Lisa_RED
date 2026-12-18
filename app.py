@@ -8,7 +8,7 @@ import json
 import streamlit as st
 from openpyxl import load_workbook
 
-from calculator import (PHONE_COLUMNS, OP_COLUMNS, amount, calculate, column, inspect_rows,
+from calculator import (PHONE_COLUMNS, OP_COLUMNS, OTHER_OPERATOR, amount, calculate, column, inspect_rows,
                         money, price, read_data, segments)
 from word_report import document_bytes
 
@@ -147,7 +147,7 @@ def tariffs(cfg, stats, key, demo):
     step(3, 'Тарифы операторов')
     st.caption('Цена за одну часть SMS в рублях. Для бесплатной отправки укажите 0.')
     cfg['rates'] = {}
-    missing = []
+    missing = 0
     defaults = {}
     if demo:
         from calculator import operator
@@ -155,12 +155,10 @@ def tariffs(cfg, stats, key, demo):
         defaults = {operator(k): v for k, v in sample['rates'].items()}
     for op, count in stats['counts'].most_common():
         name = stats['labels'][op]
-        if not op:
-            missing.append(('без названия', count))
-            st.error(f'У {count} номеров не указан оператор. Исправьте базу и загрузите её повторно.')
-            continue
         a, b = st.columns([1.3, 1], vertical_alignment='center')
         a.html(f'<b>{escape(name)}</b><div class="note">{fmt(count)} ном. · {percent(count*100/stats["unique"])}</div>')
+        if name == OTHER_OPERATOR:
+            a.caption('Сюда входят номера без указанного оператора.')
         value = b.text_input(f'Тариф для {name}', value=defaults.get(op, ''), key='rate'+key+op,
                              label_visibility='collapsed', placeholder='₽ за SMS')
         if value.strip():
@@ -169,9 +167,9 @@ def tariffs(cfg, stats, key, demo):
                 continue
             except ValueError as exc:
                 st.error(str(exc))
-        missing.append((name, count))
+        missing += count
     if missing:
-        st.warning(f"Другие — {sum(n for _, n in missing)} ном. без тарифа. Укажите цену для каждого оператора.")
+        st.warning(f'Осталось указать цену для {fmt(missing)} ном. Заполните все тарифы.')
     return not missing
 
 

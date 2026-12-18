@@ -57,7 +57,7 @@ class WebTest(unittest.TestCase):
         self.app.text_input[0].set_value('').run()
         self.assertTrue(self.app.button(key='calculate').disabled)
         self.assertFalse(self.app.get('download_button'))
-        self.assertIn('Другие', self.app.warning[0].value)
+        self.assertIn('Заполните все тарифы', self.app.warning[0].value)
         self.app.text_input[0].set_value('3,50').run()
         self.assertFalse(self.app.get('download_button'))
         self.calculate_cost()
@@ -66,6 +66,22 @@ class WebTest(unittest.TestCase):
         self.assertTrue(self.app.button(key='calculate').disabled)
         self.assertFalse(self.app.get('download_button'))
         self.assertFalse(self.app.exception)
+
+    def test_blank_operator_gets_editable_rate(self):
+        self.app.button[-1].click().run()
+        rows = [['телефон', 'оператор'], ['79000000011', ''], ['79000000012', None]]
+        with patch('calculator.read_data', return_value=rows):
+            self.app.button[0].click().run()
+        self.assertFalse(self.app.error)
+        self.assertEqual(self.app.text_input[0].label, 'Тариф для Другие')
+        self.assertEqual(self.app.text_input[0].value, '')
+        self.assertTrue(self.app.button(key='calculate').disabled)
+        self.app.text_input[0].set_value('3,25').run()
+        self.calculate_cost()
+        self.check_total('13,00 ₽')
+        self.app.text_input[0].set_value('').run()
+        self.assertFalse(self.app.get('download_button'))
+        self.assertTrue(self.app.button(key='calculate').disabled)
 
     def test_failed_report_clears_previous_download(self):
         self.calculate_cost()
