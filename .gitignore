@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+output/
+*.pyc
+*.docx
+.env
+.streamlit/secrets.toml
+
+# Local contacts, private tariff files and report exports
+*.csv
+*.xlsx
+*.xls
+*.tsv
+*.json
+!examples/contacts.csv
+!examples/config.json
+*.zip
+*.log
+.env.*
+data/
+uploads/
+reports/
