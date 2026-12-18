@@ -1,0 +1,41 @@
+[data-testid="stHeader"] {background: transparent; height: 0; visibility:hidden}
+[data-testid="stMainBlockContainer"] {max-width:1160px; padding: 2rem 2rem 4rem}
+[class*="st-key-card_"] { background:white; border-color:#dbe4eb!important; border-radius:18px!important; padding:1.35rem!important}
+[data-testid="stFileUploaderDropzone"] {background:#f1f7f6; border:1px dashed #85b3aa; border-radius:12px; min-height:114px}
+[data-testid="stFileUploaderDropzoneInstructions"] > div > span {font-size:0}
+[data-testid="stFileUploaderDropzoneInstructions"] > div > span:first-child:before {content:"Перетащите файл сюда"; font-size:15px}
+[data-testid="stFileUploaderDropzone"] button {font-size:0}
+[data-testid="stFileUploaderDropzone"] button:after {content:"Выбрать файл";font-size:14px}
+[data-testid="stBaseButton-primary"],[data-testid="stBaseButton-secondary"],[data-testid="stBaseButton-primaryFormSubmit"] {border-radius:10px; min-height:44px}
+.brand {display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.brand strong {font-size:18px;letter-spacing:-.4px}
+.brand small {margin-left:auto;color:#046956;background:#e1f3ed;font-size:13px;font-weight:600;padding:6px 12px;border-radius:20px}
+.brand svg {background:#08745f;border-radius:13px;padding:8px;box-sizing:border-box}
+.intro {font-size:clamp(28px,3vw,39px);line-height:1.17;font-weight:730;letter-spacing:-1.3px;margin:6px 0 10px}
+.lead {font-size:16px;color:#516779;margin-bottom:13px}
+.step {display:flex;gap:11px;align-items:center;font-size:20px;letter-spacing:-.5px;font-weight:680}
+.step b {display:inline-flex;background:#e1f3ed;color:#056451;border-radius:9px;font-size:14px;min-width:30px;height:30px;align-items:center;justify-content:center}
+.panel {background:#132f43;color:white;padding:25px;border-radius:17px}
+.panel small {color:#b4d7db;font-size:14px}
+.panel strong {font-size:clamp(25px,3vw,36px);display:block;letter-spacing:-1px;margin:4px 0 18px;overflow-wrap:anywhere}
+.stats {display:flex;gap:10px;flex-wrap:wrap;border-top:1px solid #ffffff30;padding-top:16px}
+.stats div {flex:1;min-width:65px}
+.stats b {display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.hint {font-size:15px;color:#50657a;line-height:1.55}
+.breakdown {display:flex;gap:8px;align-items:baseline;justify-content:space-between;font-size:14px;margin:7px 0}
+.breakdown strong {text-align:right;font-size:15px;white-space:nowrap}
+.breakdown span {overflow-wrap:anywhere}
+.track {background:#e8eff2;border-radius:8px;overflow:hidden;height:6px;margin-bottom:11px}
+.track div {background:#138a73;height:6px;border-radius:8px}
+.line {border-top:1px solid #dfe7ea;margin:14px 0}
+.note {color:#527083;font-size:14px;line-height:1.5;margin:6px 0 0}
+@media (max-width:700px) { [data-testid="stMainBlockContainer"] {padding:1rem} .brand small {font-size:11px} .brand strong {font-size:16px} }
+
+[data-testid="stFileUploaderDropzoneInstructions"] > div > span:last-child:before {content:"CSV или XLSX · до 50 МБ";font-size:13px}
+.mark {width:39px;height:39px;border-radius:12px;background:#08745f;display:grid;place-items:center}
+.mark i {width:22px;height:17px;border-radius:6px;border:2px solid white;position:relative}
+.mark i:before {position:absolute;content:"";left:3px;top:4px;width:11px;height:2px;background:white;box-shadow:0 4px 0 -0.2px white}
+.mark i:after {position:absolute;content:"";bottom:-5px;left:2px;width:6px;height:6px;background:#08745f;transform:skewY(-35deg);border-bottom:2px solid white;border-left:2px solid white}
+@media(min-width: 900px) and (min-height: 780px) {
+  [data-testid="stColumn"]:has(.panel) {position:sticky;top:16px;align-self:start}
+}

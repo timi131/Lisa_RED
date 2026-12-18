@@ -1,0 +1,15 @@
+**
+!Dockerfile
+!requirements.txt
+!app.py
+!calculator.py
+!word_report.py
+!styles.css
+!start.py
+!.streamlit/
+.streamlit/*
+!.streamlit/config.toml
+!examples/
+examples/*
+!examples/contacts.csv
+!examples/config.json
