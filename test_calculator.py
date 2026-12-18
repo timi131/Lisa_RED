@@ -21,13 +21,29 @@ class CalculatorTest(unittest.TestCase):
 
     def test_example(self):
         r = calculate(self.rows, self.cfg)
-        self.assertEqual((r['records'], r['unique'], r['sms'], r['total']), (3, 2, 4, Decimal('12.60')))
+        self.assertEqual((r['records'], r['unique'], r['sms'], r['total']), (3, 2, 2, Decimal('6.30')))
         with tempfile.TemporaryDirectory() as d:
             path = Path(d)/'test.docx'
             report(r, path)
             doc = Document(path)
-            self.assertEqual([x.text for x in doc.tables[0].rows[-1].cells], ['Итого за SMS', '2', '—', '12,60'])
+            self.assertEqual([x.text for x in doc.tables[0].rows[-1].cells], ['Итого за SMS', '2', '—', '6,30'])
             self.assertNotIn('79000000001', doc._element.xml)
+
+    def test_manual_parts(self):
+        self.assertEqual(segments({}), (None, 1))
+        self.cfg['parts'] = 3
+        r = calculate(self.rows, self.cfg)
+        self.assertEqual((r['sms'], r['total']), (6, Decimal('18.90')))
+        doc = Document(BytesIO(document_bytes(r)))
+        content = ' '.join(p.text for p in doc.paragraphs)
+        self.assertIn('На один номер приходится 3 SMS. Всего к оплате — 6 SMS.', content)
+        self.assertNotIn('UTF-16', content)
+        for value in (0, -1, 1.5, None, True, '2'):
+            with self.assertRaises(ValueError):
+                segments({'parts': value})
+        for conflict in ({'text': 'а'}, {'length': 71}):
+            with self.assertRaises(ValueError):
+                segments({'parts': 1, **conflict})
 
     def test_segments(self):
         for n, expected in [(1, 1), (70, 1), (71, 2), (134, 2), (135, 3)]:
@@ -61,7 +77,7 @@ class CalculatorTest(unittest.TestCase):
         raw = 'сеть|регион|контакт\nTele2|1|79000000001\n'.encode('cp1251')
         rows = read_data(raw, '.csv', {})
         self.cfg.update(phone_column='контакт', operator_column='сеть')
-        self.assertEqual(calculate(rows, self.cfg)['base'], Decimal('5.60'))
+        self.assertEqual(calculate(rows, self.cfg)['base'], Decimal('2.80'))
 
     def test_excel_and_fees(self):
         wb = Workbook()
@@ -90,13 +106,14 @@ class CalculatorTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Другие'):
             calculate(self.rows, self.cfg)
         self.cfg['rates']['Другие'] = '3,25'
-        self.assertEqual(calculate(self.rows, self.cfg)['total'], Decimal('19.10'))
+        self.assertEqual(calculate(self.rows, self.cfg)['total'], Decimal('9.55'))
 
     def test_blank_csv_operators_and_word(self):
         data = ('телефон;оператор\n79000000001;\n79000000002;   \n'
                 '89000000001; \n79000000003\n79000000004;Т2\n')
         rows = read_data(data.encode(), '.csv', {})
         self.cfg['rates']['Другие'] = '3,25'
+        self.cfg['parts'] = 2
         r = calculate(rows, self.cfg)
         self.assertEqual((r['unique'], r['duplicates'], r['sms']), (4, 1, 8))
         self.assertEqual(r['total'], Decimal('25.10'))
@@ -115,6 +132,7 @@ class CalculatorTest(unittest.TestCase):
         self.assertEqual((r['unique'], r['invalid'], r['total']), (1, 0, 0))
 
     def test_free_and_fractional_price(self):
+        self.cfg['length'] = 71
         self.cfg['rates'] = {'Т2': 0, 'МегаФон': '0.0025'}
         r = calculate(self.rows, self.cfg)
         doc = Document(BytesIO(document_bytes(r)))

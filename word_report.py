@@ -37,8 +37,9 @@ def document_bytes(r):
     summary = (f"Записей в базе — {r['records']}. Уникальных номеров для отправки — {r['unique']}. "
                f"Исключено повторов — {r['duplicates']}, пустых телефонов — {r['empty']}, "
                f"некорректных — {r['broken']}.")
-    volume = (f"Длина сообщения — {r['length']} ед. UTF-16. На один номер приходится "
-              f"{r['parts']} SMS. Всего к оплате — {r['sms']} SMS.")
+    volume = f"На один номер приходится {r['parts']} SMS. Всего к оплате — {r['sms']} SMS."
+    if r['length'] is not None:
+        volume = f"Длина сообщения — {r['length']} ед. UTF-16. " + volume
     doc.add_paragraph(summary)
     doc.add_paragraph(volume)
     heading('Распределение номеров и стоимость по операторам')
@@ -86,9 +87,11 @@ def document_bytes(r):
     else:
         doc.add_paragraph('При нулевой стоимости SMS доля расходов не определяется.')
     heading('Примечания')
-    threshold = 70 if r['parts'] == 1 else r['limit'] * r['parts']
-    doc.add_paragraph(f"При длине от {threshold+1} ед. UTF-16 число оплачиваемых частей увеличится. "
-                      "Каждая дополнительная часть оплачивается по тарифу оператора.")
+    note = "При удлинении сообщения число оплачиваемых частей может увеличиться."
+    if r['length'] is not None:
+        threshold = 70 if r['parts'] == 1 else r['limit'] * r['parts']
+        note = f"При длине от {threshold+1} ед. UTF-16 число оплачиваемых частей увеличится."
+    doc.add_paragraph(note + " Каждая дополнительная часть оплачивается по тарифу оператора.")
     doc.add_paragraph('Для всех получателей указаны тарифы. Комиссия и плата за имя учтены один раз. '
                       'НДС дополнительно начисляется только при ставке выше нуля.')
     output = BytesIO()

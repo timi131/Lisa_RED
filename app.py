@@ -123,13 +123,18 @@ def base_info(rows, cfg, key, demo):
     return stats
 
 
-def message(cfg, demo):
+def message(cfg):
     step(2, 'Сообщение')
-    mode = st.radio('Способ ввода', ['Текст', 'Длина'], index=int(demo), horizontal=True, label_visibility='collapsed')
+    mode = st.radio('Способ ввода', ['Количество SMS', 'Текст', 'Длина'],
+                    horizontal=True, label_visibility='collapsed')
+    if mode == 'Количество SMS':
+        cfg['parts'] = st.number_input('SMS на один номер', min_value=1, value=1, step=1)
+        st.caption('Укажите число оплачиваемых частей сообщения для каждого получателя.')
+        return cfg['parts']
     if mode == 'Текст':
         cfg['text'] = st.text_area('Текст SMS', placeholder='Введите сообщение с пробелами и переносами строк…', height=106)
     else:
-        cfg['length'] = st.number_input('Длина в единицах UTF-16', min_value=1, value=71 if demo else None, step=1,
+        cfg['length'] = st.number_input('Длина в единицах UTF-16', min_value=1, value=None, step=1,
                                         placeholder='Введите длину')
     with st.expander('Как считаются части SMS'):
         st.caption('Одиночное SMS вмещает до 70 единиц UTF-16. После этого лимит действует для каждой части. '
@@ -262,7 +267,7 @@ def main():
             st.caption('Обработка на этом компьютере. База не записывается в файлы проекта.')
             st.stop()
         with st.container(border=True, key='card_message'):
-            parts = message(cfg, demo)
+            parts = message(cfg)
         with st.container(border=True, key='card_prices'):
             priced = tariffs(cfg, stats, key, demo)
         with st.container(border=True, key='card_terms'):

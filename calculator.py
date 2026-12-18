@@ -122,8 +122,13 @@ def inspect_rows(rows, c):
 
 
 def segments(c):
-    if ('text' in c) == ('length' in c):
-        raise ValueError('Укажите текст или длину сообщения.')
+    if sum(field in c for field in ('text', 'length', 'parts')) > 1:
+        raise ValueError('Выберите один способ расчёта — количество SMS, текст или длину сообщения.')
+    if 'text' not in c and 'length' not in c:
+        parts = c.get('parts', 1)
+        if type(parts) is not int or parts < 1:
+            raise ValueError('Количество SMS на номер должно быть положительным целым числом.')
+        return None, parts
     n = len(c['text'].encode('utf-16-le')) // 2 if 'text' in c else c['length']
     if type(n) is not int or n <= 0:
         raise ValueError('Длина должна быть положительным целым числом.')
@@ -176,16 +181,18 @@ def calculate(rows, c):
     result = dict(**stats, length=n, parts=parts, sms=stats['unique']*parts, lines=lines,
                   base=base, total=total, fees=fees, unused=sorted(set(rates)-set(counts)),
                   discount=base-discounted, vat=total-subtotal, limit=c.get('multipart_limit', 67))
-    verify(rows, result, rates)
+    verify(rows, result, rates, c.get('parts', 1))
     return result
 
 
-def verify(rows, r, rates):
+def verify(rows, r, rates, manual_parts):
     # Independent per-recipient pass, sharing only normalisation and validated inputs.
     p, o = r['phone_index'], r['operator_index']
     seen, counts = set(), Counter()
     base = D(0)
-    parts = 1 if r['length'] <= 70 else 1 + (r['length']-1)//r['limit']
+    parts = manual_parts
+    if r['length'] is not None:
+        parts = 1 if r['length'] <= 70 else 1 + (r['length']-1)//r['limit']
     for row in rows[1:]:
         num = phone(row[p]) if len(row) > p else None
         if num and num not in seen:
