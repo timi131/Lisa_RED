@@ -1,7 +1,10 @@
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from streamlit.testing.v1 import AppTest
+
+from calculator import calculate
 
 
 class WebTest(unittest.TestCase):
@@ -10,25 +13,68 @@ class WebTest(unittest.TestCase):
         self.app.button[0].click().run()
         self.assertFalse(self.app.exception)
 
-    def test_demo_and_reset(self):
+    def calculate_cost(self):
+        button = self.app.button(key='calculate')
+        self.assertEqual(button.label, 'Рассчитать стоимость')
+        self.assertFalse(button.disabled)
+        button.click().run()
+        self.assertFalse(self.app.exception)
+
+    def check_total(self, total):
+        self.assertTrue(any(total in x.proto.body for x in self.app.get('html')))
         self.assertEqual(self.app.get('download_button')[0].label, 'Скачать Word')
+
+    def test_demo_and_reset(self):
+        self.assertFalse(self.app.get('download_button'))
+        self.calculate_cost()
+        self.check_total('12,60 ₽')
         self.app.number_input[0].set_value(70).run()
-        self.assertTrue(any('6,30 ₽' in x.proto.body for x in self.app.get('html')))
+        self.assertFalse(self.app.get('download_button'))
+        self.assertFalse(any('12,60 ₽' in x.proto.body for x in self.app.get('html')))
+        self.calculate_cost()
+        self.check_total('6,30 ₽')
         self.app.button[-1].click().run()
         self.assertEqual(self.app.button[0].label, 'Открыть деморасчёт')
 
+    def test_compute_only_on_click(self):
+        with patch('calculator.calculate', wraps=calculate) as compute:
+            self.app.text_input[0].set_value('4').run()
+            compute.assert_not_called()
+            self.calculate_cost()
+            self.app.run()
+            self.check_total('13,60 ₽')
+            self.app.text_input[0].set_value('5').run()
+            self.assertFalse(self.app.get('download_button'))
+            compute.assert_called_once()
+            self.calculate_cost()
+            self.check_total('15,60 ₽')
+            self.assertEqual(compute.call_count, 2)
+
     def test_incomplete(self):
         self.app.checkbox[0].uncheck().run()
-        self.assertFalse(self.app.get('download_button'))
+        self.assertTrue(self.app.button(key='calculate').disabled)
         self.app.checkbox[0].check().run()
         self.app.text_input[0].set_value('').run()
+        self.assertTrue(self.app.button(key='calculate').disabled)
         self.assertFalse(self.app.get('download_button'))
         self.assertIn('Другие', self.app.warning[0].value)
         self.app.text_input[0].set_value('3,50').run()
-        self.assertTrue(self.app.get('download_button'))
+        self.assertFalse(self.app.get('download_button'))
+        self.calculate_cost()
+        self.check_total('12,60 ₽')
         self.app.radio[1].set_value('Указать условия').run()
+        self.assertTrue(self.app.button(key='calculate').disabled)
         self.assertFalse(self.app.get('download_button'))
         self.assertFalse(self.app.exception)
+
+    def test_failed_report_clears_previous_download(self):
+        self.calculate_cost()
+        with patch('word_report.document_bytes', side_effect=ValueError('Ошибка проверки')):
+            self.calculate_cost()
+        self.assertIn('Ошибка проверки', self.app.error[0].value)
+        self.assertFalse(self.app.get('download_button'))
+        self.calculate_cost()
+        self.check_total('12,60 ₽')
 
 
 if __name__ == '__main__':

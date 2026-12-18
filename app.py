@@ -209,8 +209,7 @@ def panel(total='—', count='—', parts='—', sms='—'):
     <div><small>Всего SMS</small><b>{sms}</b></div></div></div>""")
 
 
-def results(r, demo):
-    panel(money(r['total'])+' ₽', fmt(r['unique']), str(r['parts']), fmt(r['sms']))
+def results(r, doc, demo):
     with st.container(border=True, key='card_cost'):
         st.html('<div class="step">Расходы по операторам</div>')
         details = ''
@@ -227,7 +226,6 @@ def results(r, demo):
                 details += f'<div class="breakdown"><span>{title}</span><strong>{money(value)} ₽</strong></div>'
         st.html(details)
         st.caption(f"Средняя цена SMS до скидки и доплат — {money(r['base']/r['sms'])} ₽.")
-        doc = document_bytes(r)
         st.download_button('Скачать Word', doc, 'demo.docx' if demo else 'sms-report.docx',
                            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
                            type='primary', icon=':material/download:', width='stretch', on_click='ignore')
@@ -235,6 +233,8 @@ def results(r, demo):
 
 
 def main():
+    # Discard previous output on early exits (removed upload, invalid sheet or columns).
+    previous = S.pop('calculation', None)
     intro()
     demo = S.get('demo', False)
     left, right = st.columns([1.35, 1], gap='large')
@@ -258,7 +258,7 @@ def main():
         if not data:
             with right:
                 with st.container(border=True, key='card_sample'):
-                    st.html('<div class="step">Попробуйте на примере</div><div class="note">В примере три записи, два оператора и один повтор. Измените длину сообщения или тариф и посмотрите, как меняется сумма.</div>')
+                    st.html('<div class="step">Попробуйте на примере</div><div class="note">В примере три записи, два оператора и один повтор. Измените длину сообщения или тариф и нажмите «Рассчитать стоимость».</div>')
                     st.button('Открыть деморасчёт', on_click=switch, args=(True,), type='primary',
                               icon=':material/play_arrow:', width='stretch')
             st.caption('Обработка на этом компьютере. База не записывается в файлы проекта.')
@@ -279,16 +279,31 @@ def main():
             todo.append('Заполните недостающие тарифы.')
         if not confirmed:
             todo.append('Укажите дополнительные условия или подтвердите их отсутствие.')
+        summary = st.container()
+        clicked = st.button('Рассчитать стоимость', key='calculate', type='primary',
+                            icon=':material/calculate:', width='stretch', disabled=bool(todo))
         if todo:
-            panel(count=fmt(stats['unique']), parts=parts or '—', sms=fmt(parts*stats['unique']) if parts else '—')
             with st.container(border=True, key='card_check'):
                 st.html('<div class="step">Для завершения расчёта</div>')
                 st.markdown('\n'.join('- '+item for item in todo))
-        else:
+        elif clicked:
             try:
-                results(calculate(rows, cfg), demo)
+                with st.spinner('Рассчитываем стоимость и проверяем отчёт…'):
+                    result = calculate(rows, cfg)
+                    S.calculation = (key, cfg, result, document_bytes(result))
             except Exception as exc:
                 st.error(f'Расчёт остановлен. {exc}')
+        elif previous and previous[:2] == (key, cfg):
+            S.calculation = previous
+        elif previous:
+            st.info('Данные изменились. Нажмите «Рассчитать стоимость» ещё раз.')
+        total = '—'
+        if 'calculation' in S:
+            _, _, result, doc = S.calculation
+            total = money(result['total']) + ' ₽'
+            results(result, doc, demo)
+        with summary:
+            panel(total, fmt(stats['unique']), parts or '—', fmt(parts*stats['unique']) if parts else '—')
         st.button('Новый расчёт', on_click=switch, icon=':material/refresh:', width='stretch')
 
 
