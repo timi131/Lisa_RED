@@ -6,6 +6,7 @@ from io import BytesIO
 from pathlib import Path
 
 from docx import Document
+from docx.oxml.ns import qn
 from openpyxl import Workbook
 
 from calculator import calculate, inspect_rows, read_data, read_rows, report, segments
@@ -28,6 +29,18 @@ class CalculatorTest(unittest.TestCase):
             doc = Document(path)
             self.assertEqual([x.text for x in doc.tables[0].rows[-1].cells], ['Итого за SMS', '2', '—', '6,30'])
             self.assertNotIn('79000000001', doc._element.xml)
+
+    def test_report_palette(self):
+        result = calculate(self.rows, self.cfg)
+        doc = Document(BytesIO(document_bytes(result)))
+        table = doc.tables[0]
+        for row, color in [(table.rows[0], 'DB3340'), (table.rows[-1], 'FDEDEF')]:
+            for cell in row.cells:
+                shade = cell._tc.tcPr.find(qn('w:shd'))
+                self.assertEqual(shade.get(qn('w:fill')), color)
+        total = next(p for p in doc.paragraphs if p.text.startswith('Общая стоимость'))
+        self.assertEqual(str(total.runs[0].font.color.rgb), 'C42A36')
+        self.assertIn('6,30 ₽', total.text)
 
     def test_manual_parts(self):
         self.assertEqual(segments({}), (None, 1))
